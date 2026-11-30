@@ -8,7 +8,7 @@ Point it at a skill folder, a GitHub repo URL, or your already-installed skills.
 
 No pip install. Python 3, standard library only. Clone and run — under two minutes.
 
-The `python3 -m` commands only work inside the cloned folder. From anywhere else, use the `skill-fake-check` script by its full path, e.g. `~/claude-skill-fake-check/skill-fake-check check <path-or-url>`.
+The `python3 -m` commands only work inside the cloned folder. From anywhere else, use the `skill-fake-check` script by its full path — run `chmod +x skill-fake-check` once after cloning (a fresh clone does not keep the executable bit), e.g. `~/claude-skill-fake-check/skill-fake-check check <path-or-url>`. Or run it with Python directly, no chmod needed: `python3 ~/claude-skill-fake-check/skill-fake-check check <path-or-url>`.
 
 ```bash
 git clone https://github.com/toukirtasnim/claude-skill-fake-check.git

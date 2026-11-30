@@ -22,7 +22,12 @@ def run_cli(*args, home=None, script=False):
     if home is not None:
         env["HOME"] = str(home)
     if script:
-        cmd = [str(REPO_ROOT / "skill-fake-check"), *args]
+        # Run the console script through the interpreter, not by direct
+        # execution: a fresh git clone does not preserve the file's
+        # executable bit (GitHub's file API does not store modes), so
+        # direct execution fails with Permission denied after cloning.
+        # This still exercises the script file itself, end to end.
+        cmd = [sys.executable, str(REPO_ROOT / "skill-fake-check"), *args]
     else:
         cmd = [sys.executable, "-m", "skill_fake_check", *args]
     return subprocess.run(cmd, cwd=REPO_ROOT, env=env, capture_output=True, text=True)
