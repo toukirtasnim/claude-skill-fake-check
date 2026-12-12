@@ -2,17 +2,46 @@
 
 Three security scanners gave the fake ponytail skill a PASS. It still carried a Windows password stealer. This tool checks what the scanners don't: is this copy of the skill the real one, from the real author, with nothing added?
 
-Point it at a skill folder, a GitHub repo URL, or your already-installed skills. You get a verdict — REAL, SUSPICIOUS, or FAKE — with the exact files behind it. No install step, no API key, no network needed for a local check.
+Point it at a skill folder, a GitHub repo URL, or your already-installed skills. You get a verdict — REAL, SUSPICIOUS, or FAKE — with the exact files behind it. No install step, no API key, no network needed for a local check. For anyone about to install a Claude Code skill they didn't write.
+
+[![tests](https://github.com/toukirtasnim/claude-skill-fake-check/actions/workflows/test.yml/badge.svg)](https://github.com/toukirtasnim/claude-skill-fake-check/actions/workflows/test.yml)
+
+![Claude Skill Fake Check example verdicts: clean skill REAL exit 0, TrojanPony-like copy FAKE exit 2, dangerous install hook SUSPICIOUS exit 1](assets/claude-skill-fake-check.svg)
+
+**Before:** three scanners PASS a fake copy that ships `GUP.exe` + `gup.xml` + `libcurl.dll`.
+**After:** one command names it — `Verdict: FAKE (exit 2)` — while a clean skill reports `Verdict: REAL (exit 0)`.
 
 ## Quickstart
 
 No pip install. Python 3, standard library only. Clone and run — under two minutes.
 
-The `python3 -m` commands only work inside the cloned folder. From anywhere else, use the `skill-fake-check` script by its full path — run `chmod +x skill-fake-check` once after cloning (a fresh clone does not keep the executable bit), e.g. `~/claude-skill-fake-check/skill-fake-check check <path-or-url>`. Or run it with Python directly, no chmod needed: `python3 ~/claude-skill-fake-check/skill-fake-check check <path-or-url>`.
+The `python3 -m` commands work inside the cloned folder. From anywhere else, run the script with Python by its full path — no `chmod` needed: `python3 ~/claude-skill-fake-check/skill-fake-check check <path-or-url>`.
 
 ```bash
 git clone https://github.com/toukirtasnim/claude-skill-fake-check.git
 cd claude-skill-fake-check
+sh examples/demo.sh
+```
+
+That one command proves the whole tool on the shipped fixtures — real output:
+
+```text
+== Clean skill (expect REAL, exit 0) ==
+Verdict: REAL (exit 0)
+exit code: 0
+
+== TrojanPony-like copy (expect FAKE, exit 2) ==
+Verdict: FAKE (exit 2)
+exit code: 2
+
+== Dangerous install hook (expect SUSPICIOUS, exit 1) ==
+Verdict: SUSPICIOUS (exit 1)
+exit code: 1
+```
+
+Then check your own machine:
+
+```bash
 python3 -m skill_fake_check check --installed
 ```
 
@@ -176,6 +205,15 @@ Found 1 suspicious finding(s).
 
 Exit code 3 means ERROR: the check could not run — the path doesn't exist, it's a file instead of a folder, the URL isn't a GitHub repo URL, or the GitHub API was unreachable for a skill name the registry doesn't know. For `--installed`, the exit code is the worst verdict across all installed skills; with nothing installed it exits 0.
 
+| Exit code | Meaning |
+|---|---|
+| `0` | REAL (or, for `--installed`, nothing installed / all REAL) |
+| `1` | SUSPICIOUS |
+| `2` | FAKE |
+| `3` | ERROR — the check could not run (see above) |
+
+Add `--json` to any `check` for the same verdict and findings as machine-readable JSON (see JSON output below).
+
 ## JSON output
 
 Add `--json` to any `check` for machine-readable output — the same verdict and file-level findings. Example:
@@ -222,7 +260,7 @@ python3 -m skill_fake_check check tests/fixtures/trojanpony-like --json
   "provenance": {
     "checked": false,
     "available": false,
-    "note": "Local folder — no URL provenance claim. Judged on contents only; provenance was not verified."
+    "note": "Local folder \u2014 no URL provenance claim. Judged on contents only; provenance was not verified."
   },
   "files_checked": 4,
   "summary": "Found 3 fake-level finding(s)."
@@ -252,6 +290,9 @@ Two notes. `andrej-karpathy-skills` is the real repo name — Andrej Karpathy di
 Known fake-copy names from the TrojanPony report are flagged directly: `ponytail-improved` and `agents-council`.
 
 ## FAQ
+
+**How do I check if a Claude Code skill is safe before installing it?**
+Run `python3 -m skill_fake_check check <path-or-url>` on the copy you are about to install, and `check --installed` for what is already on your machine. REAL / SUSPICIOUS / FAKE, with the exact files behind the verdict.
 
 **Is it really offline?**
 Yes, for the checks that matter most. Checking a local folder and sweeping your installed skills never touch the network — no API, no key, no telemetry. Only a GitHub URL check uses the network, and only for the public GitHub API. Disconnect and the local checks give identical verdicts.
@@ -290,6 +331,17 @@ No, deliberately. Prompt-injection and content scanning is the crowded part — 
 - URL checks are file-list only: for a GitHub URL it never downloads file contents, so the install-hook content scan is a local-check capability.
 - No auto-update of the registry from the network. The registry ships in the repo.
 
+## Troubleshooting
+
+| Message / result | Cause | Fix |
+|---|---|---|
+| `skill-fake-check: error: Path does not exist: …` (exit 3) | Wrong path | Pass an existing skill folder, or a GitHub repo URL (`https://github.com/<owner>/<repo>`) |
+| Exit 3 on a URL | Not a GitHub repo URL, or the GitHub API was unreachable for a name the registry doesn't know | Check the URL form; retry when the API is reachable — the tool errors rather than guessing |
+| SUSPICIOUS because provenance couldn't be checked | GitHub API unreachable/rate-limited for a well-known skill name | Retry later, or check the local folder (contents-only) in the meantime |
+| `REAL (local, no provenance claim)` | A local folder carries no author claim to verify | Judge on contents, or re-check via the canonical author's GitHub URL for provenance |
+| `No module named skill_fake_check` | Run from outside the cloned folder | `cd claude-skill-fake-check` first, or use `python3 ~/claude-skill-fake-check/skill-fake-check …` — no `chmod` needed |
+| A legitimate tool flagged FAKE for shipping a binary | Some registry entries are desktop apps, not pure skills | Check it against the canonical repo before deciding — the tool reports, you decide |
+
 ## Why this exists
 
 On 26 Nov 2026, AIR Security reported a live campaign, TrojanPony, that has run since July 2026: fake "improved" copies of popular skills and plugins — `ponytail-improved`, `agents-council`, `andrej-karpathy-skills` — carrying a Windows trojan that steals secrets. The copies work like the originals apart from the payload, which is why they pass content scanners.
@@ -303,14 +355,23 @@ Sources:
 - AIR Security, "TrojanPony: A Live Skills Malware Campaign" (26 Nov 2026) — https://www.air.security/blog-posts/trojanpony
 - Notebookcheck, "Fake Claude Code skills install a Windows password stealer" (29 Nov 2026) — https://www.notebookcheck.net/Fake-Claude-Code-skills-install-a-Windows-password-stealer.1462721.0.html
 
+## More from this series
+
+Free Claude Code diagnosers by the same author, same rules — worked example, offline, no sign-up:
+
+- [claude-skill-doctor](https://github.com/toukirtasnim/claude-skill-doctor) — skill installed but never triggers? Find out why, skill by skill
+- [claude-skill-budget-fit](https://github.com/toukirtasnim/claude-skill-budget-fit) — too many skills? Fit them all in the listing budget, with the fix generated
+- [claude-unknown-skill](https://github.com/toukirtasnim/claude-unknown-skill) — Claude Code says `Unknown skill: <name>`? Find the one cause out of seven, and the fix
+- [claude-hook-doctor](https://github.com/toukirtasnim/claude-hook-doctor) — Claude Code hook not firing? Find the exact layer that fails and the fix
+
 ## Running the tests
 
 ```bash
 python3 -m unittest discover -s tests
 ```
 
-51 tests, all passing. The fixtures under `tests/fixtures/` are the same ones used in the examples above: a clean skill, a TrojanPony-like folder, a typosquat name, a dangerous install hook, and a binary-only skill.
+51 tests, all passing. The fixtures under `tests/fixtures/` are the same ones used in the examples above: a clean skill, a TrojanPony-like folder, a typosquat name, a dangerous install hook, and a binary-only skill. Found a bug or a fake this misses? Open an issue — templates are in `.github/ISSUE_TEMPLATE/`.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Built by [Toukir Tasnim Chowdhury](https://github.com/toukirtasnim) — one useful repo a day.

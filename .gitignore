@@ -20,3 +20,9 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local QA / publishing notes (not part of the repo)
+QA/
+TOPICS.txt
+DESCRIPTION.txt
+PRODUCT_SPEC.md
